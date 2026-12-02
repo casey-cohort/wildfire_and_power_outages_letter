@@ -49,8 +49,8 @@ all: $(MERGED) $(FIGURES)                ## Build every processed dataset and fi
 data: data/raw/eagle-i/.stamp \
       data/raw/wfbz/wfbz.geojson \
       data/raw/wfsmoke/wfsmoke.rds \
-      data/raw/county/.stamp             ## Download all raw data
-
+      data/raw/county/.stamp \
+      data/raw/timezones-now.geojson     ## Download all raw data
 figures: $(FIGURES)                      ## Generate all figures
 
 # ---------------------------------------------------------------------------
@@ -75,11 +75,20 @@ data/raw/county/.stamp: $(DATA)/counties.R
 	$(call download,$(R) $(DATA)/counties.R)
 	@touch $@
 
+data/raw/timezones-now.geojson: $(DATA)/tz.sh
+	$(call download,$(DATA)/tz.sh)
+	@test -e $@
+	
 # ---------------------------------------------------------------------------
 # 1. Preprocess raw -> processed
 # ---------------------------------------------------------------------------
 
-data/processed/eagle-i.parquet: $(PREP)/eagle-i.R data/raw/eagle-i/.stamp data/raw/county/.stamp
+data/processed/timezones/.stamp: $(PREP)/timezones.R data/raw/timezones-now.geojson data/raw/county/.stamp
+	@mkdir -p $(@D) data/processed
+	$(R) $<
+	@touch $@
+	
+data/processed/eagle-i.parquet: $(PREP)/eagle-i.R data/raw/eagle-i/.stamp data/raw/county/.stamp data/processed/timezones/.stamp
 	$(R) $<
 
 data/processed/wfbz.parquet: $(PREP)/wfbz.R data/raw/wfbz/wfbz.geojson data/raw/county/.stamp
@@ -117,12 +126,10 @@ figures/time_series/.stamp: $(FIG)/time_series.R $(MERGED)
 # Housekeeping
 # ---------------------------------------------------------------------------
 
-clean-processed:                         ## Remove processed parquet files
-	rm -f $(PROCESSED) $(MERGED)
-
-clean-raw:                               ## Remove downloaded raw data
-	rm -rf data/raw/eagle-i data/raw/wfbz data/raw/wfsmoke data/raw/county
-
+clean-processed:
+	rm -f $(PROCESSED) $(MERGED) data/processed/tz_lookup_*.csv data/processed/timezones/.stamp
+clean-raw:
+	rm -rf data/raw/eagle-i data/raw/wfbz data/raw/wfsmoke data/raw/county data/raw/timezones-now.geojson data/raw/timezones-now.geojson.zip
 clean-figures:                           ## Remove generated figures
 	rm -rf figures/by_state figures/time_series
 
